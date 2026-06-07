@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# builds
+web/dist/
+server/public/
+*.tsbuildinfo
+
+# env / secrets (this repo is published — never commit keys)
+.env
+.env.local
+.env.*.local
+
+# server runtime data (per-room sync store)
+server/.data/
+
+# logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
