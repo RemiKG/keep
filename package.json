@@ -1,0 +1,15 @@
+{
+  "name": "keep",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Keep — prop up a spare phone; it watches your pet on-device, reasons in the cloud only when it matters, speaks in your voice, and pings you — while no raw footage ever leaves the room.",
+  "license": "MIT",
+  "workspaces": [
+    "web",
+    "server",
+    "mcp"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
