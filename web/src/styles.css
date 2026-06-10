@@ -1,0 +1,150 @@
+/* Keep — "Lantern Shadow-Puppet Theatre". Cream + walnut ink + amber. NO RED. */
+
+/* ---- self-hosted fonts (base64-free; served from /fonts) ---- */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/Fraunces.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/SpaceMono-Regular.ttf') format('truetype');
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/SpaceMono-Bold.ttf') format('truetype');
+}
+
+:root {
+  --cream: #f5f3ef;
+  --creamHi: #fcfbf7;
+  --paper2: #ece6db;
+  --paper3: #e2dacb;
+  --edge: #d7cdba;
+  --ink: #2b2119;
+  --ink2: #5b4a37;
+  --inkSoft: #8c7a63;
+  --amber: #e8a33d;
+  --amberHi: #f5c871;
+  --amberDp: #c57c22;
+  --sil: #241a11;
+  --stage: #37281b;
+  --stage2: #483623;
+  --glow: #f7d68f;
+  --serif: 'Fraunces', 'Georgia', serif;
+  --mono: 'Space Mono', ui-monospace, 'Courier New', monospace;
+  --shadow: 0 3px 4.2px rgba(43, 33, 25, 0.2);
+  --shadow2: 0 7px 14px rgba(43, 33, 25, 0.18);
+  --app-w: 460px;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--serif);
+  color: var(--ink);
+  background: var(--cream);
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--amberDp); outline-offset: 2px; }
+.mono { font-family: var(--mono); }
+.serif { font-family: var(--serif); }
+
+/* subtle paper grain over everything (hand-made, not AI) */
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+  opacity: 0.05; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.7 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+}
+
+/* ---- app shell: a propped device column, centered on desktop ---- */
+.app {
+  position: relative;
+  width: 100%;
+  max-width: var(--app-w);
+  margin: 0 auto;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--cream);
+  box-shadow: 0 0 60px rgba(43, 33, 25, 0.08);
+  overflow: hidden;
+}
+.app[data-wide='1'] { max-width: 1040px; }
+.app-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 88px; /* room for bottom nav */
+}
+.pad { padding: 0 16px; }
+
+/* ---- top bar ---- */
+.topbar {
+  display: flex; align-items: center; gap: 10px;
+  height: 60px; padding: 0 20px;
+  border-bottom: 1px solid var(--edge);
+  background: var(--cream);
+  position: sticky; top: 0; z-index: 20;
+}
+.topbar .title { font-size: 20px; font-weight: 600; font-variation-settings: 'opsz' 40; }
+.topbar .note { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--inkSoft); letter-spacing: 0.5px; }
+.topbar .wheel { margin-left: 10px; flex: 0 0 auto; }
+.topbar .note + .wheel { margin-left: 10px; }
+
+/* ---- bottom nav ---- */
+.nav {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 76px; display: flex;
+  background: var(--creamHi);
+  border-top: 1px solid var(--edge);
+  z-index: 30;
+}
+.nav button {
+  flex: 1; border: none; background: none; color: var(--inkSoft);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding-top: 8px; position: relative;
+}
+.nav button.on { color: var(--ink); }
+.nav .label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.5px; }
+.nav .dot { position: absolute; bottom: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--amber); }
+.nav svg { width: 26px; height: 22px; }
+
+/* ---- cards / paper ---- */
+.card {
+  background: var(--creamHi);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 16px;
+}
+.card--paper2 { background: var(--paper2); }
+.card--big { box-shadow: var(--shadow2); }
+.kicker { font-family: var(--mono); font-size: 9px; letter-spacing: 1.4px; color: var(--inkSoft); text-transform: uppercase; }
+.card h3 { margin: 0; font-size: 20px; font-weight: 600; font-variation-settings: 'opsz' 40; }
+.rule { height: 1px; background: var(--edge); border: 0; margin: 12px 0; }
+
+/* ---- status pill ---- */
+.statusPill {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--creamHi); border-radius: 17px; height: 40px; padding: 0 18px;
+  box-shadow: var(--shadow); font-size: 15px; font-variation-settings: 'opsz' 30;
+}
+.statusPill .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); flex: 0 0 auto; }
+
+/* ---- split-flap live numerals (the "live data" tell) ---- */
+.flap { display: inline-flex; gap: 3px; vertical-align: middle; }
+.flap .tile {
+  position: relative; background: var(--sil); color: var(--creamHi);
+  border-radius: 4px; box-shadow: var(--shadow);
