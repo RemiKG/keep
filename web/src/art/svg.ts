@@ -158,3 +158,161 @@ export function shadowPet(pose: PetPose = 'stand', bx: number, by: number, s = 1
         : `<path d="M84 ${hy - 14} C 74 ${hy - 24} 72 ${hy - 44} 82 ${hy - 50} C 94 ${hy - 42} 96 ${hy - 20} 96 ${hy - 4} Z" fill="${fill}"/>`;
     return `
       ${ear}
+      ${E(98, hy, 25, 24)}
+      <path d="M116 ${hy - 12} C 144 ${hy - 14} 156 ${hy - 6} 154 ${hy + 4} C 154 ${hy + 14} 142 ${hy + 16} 122 ${hy + 14} C 114 ${hy + 8} 112 ${hy - 4} 116 ${hy - 12} Z" fill="${fill}"/>
+      <path d="M150 ${hy + 2} q6 1 6 6 q-4 2 -8 0 Z" fill="${fill}"/>`;
+  };
+  let inner: string;
+  if (pose === 'nap') {
+    inner = `${E(4, -30, 84, 34)}${E(-54, -30, 30, 28)}
+      <path d="M-74 -26 C -92 -22 -100 -30 -96 -40 C -88 -34 -80 -34 -72 -38 Z" fill="${fill}"/>
+      <path d="M-40 -50 C -44 -62 -32 -70 -22 -64 C -26 -50 -34 -44 -40 -40 Z" fill="${fill}"/>
+      <path d="M78 -44 C 104 -60 108 -30 92 -18 C 100 -34 92 -44 74 -40 Z" fill="${fill}"/>
+      ${E(-30, -2, 16, 8)}${E(2, -2, 16, 8)}`;
+  } else if (pose === 'sit') {
+    inner = `${E(-40, -40, 40, 44)}<path d="M-64 0 C -66 -30 -50 -44 -34 -40 C -30 -14 -34 0 -40 2 Z" fill="${fill}"/>
+      ${E(20, -46, 42, 40)}${E(46, -52, 26, 30)}
+      <path d="M40 -66 C 56 -88 76 -96 96 -92 C 100 -78 92 -64 76 -58 Z" fill="${fill}"/>
+      ${headGrp(-96, 'perk')}
+      ${leg(40, -40)}${leg(56, -44)}
+      <path d="M-56 -50 C -76 -58 -86 -46 -84 -34 C -78 -46 -68 -50 -58 -50 Z" fill="${fill}"/>`;
+  } else {
+    const hy = pose === 'door' ? -96 : -104;
+    const ear = pose === 'door' ? 'flop' : 'perk';
+    const tail =
+      pose === 'door'
+        ? `<path d="M-84 -50 C -108 -46 -120 -34 -116 -20 C -108 -34 -96 -42 -84 -44 Z" fill="${fill}"/>`
+        : `<path d="M-84 -66 C -108 -80 -122 -70 -120 -52 C -112 -66 -98 -70 -84 -62 Z" fill="${fill}"/>`;
+    inner = `${tail}
+      ${E(-52, -66, 38, 32)}${E(-4, -68, 72, 31)}${E(56, -62, 29, 31)}
+      <path d="M44 -80 C 56 -104 76 -114 ${pose === 'door' ? 96 : 98} ${hy - 4} C 100 ${hy + 6} 92 ${hy + 18} 78 -82 C 64 -76 52 -76 44 -80 Z" fill="${fill}"/>
+      ${headGrp(hy, ear)}
+      ${hind(-54)}${hind(-38)}
+      ${leg(44, -52)}${leg(60, -54)}`;
+  }
+  return `<g transform="translate(${bx} ${by}) scale(${s})" opacity="${op}"><g filter="url(#cut)">${inner}</g></g>`;
+}
+
+export function shadowProp(kind: string, x: number, y: number, s: number, { fill = P.sil } = {}) {
+  const op = 0.8;
+  const props: Record<string, string> = {
+    door: `<g transform="translate(${x} ${y})" opacity="${op}"><g filter="url(#cut)">
+      <rect x="0" y="0" width="${s}" height="${s * 2.3}" rx="4" fill="${fill}"/>
+      <rect x="${s * 0.1}" y="${s * 0.12}" width="${s * 0.8}" height="${s * 0.9}" rx="3" fill="${P.amberDp}" opacity="0.5"/>
+      <circle cx="${s * 0.82}" cy="${s * 1.2}" r="${s * 0.06}" fill="${P.glow}" opacity="0.7"/></g></g>`,
+    window: `<g transform="translate(${x} ${y})" opacity="${op}"><g filter="url(#cut)">
+      <rect x="0" y="0" width="${s}" height="${s * 1.15}" rx="4" fill="${fill}"/>
+      <path d="M${s * 0.5} 4 V${s * 1.1} M4 ${s * 0.55} H${s - 4}" stroke="${P.amberDp}" stroke-width="${s * 0.05}"/>
+      <path d="M${s * 0.12} ${s * 1.3} l${s * 0.16} ${s * 0.5} M${s * 0.5} ${s * 1.3} l${s * 0.16} ${s * 0.5}" stroke="${P.glow}" stroke-width="1.5" opacity="0.5"/></g></g>`,
+    bowl: `<g transform="translate(${x} ${y})" opacity="${op}"><g filter="url(#cut)">
+      <path d="M0 0 C 0 ${s * 0.7} ${s} ${s * 0.7} ${s} 0 C ${s * 0.7} ${s * 0.22} ${s * 0.3} ${s * 0.22} 0 0 Z" fill="${fill}"/></g></g>`,
+    bed: `<g transform="translate(${x} ${y})" opacity="${op}"><g filter="url(#cut)">
+      <path d="M0 ${s * 0.3} C 0 0 ${s} 0 ${s} ${s * 0.3} C ${s} ${s * 0.5} 0 ${s * 0.5} 0 ${s * 0.3} Z" fill="${fill}"/>
+      <ellipse cx="${s * 0.5}" cy="${s * 0.3}" rx="${s * 0.42}" ry="${s * 0.12}" fill="${P.amberDp}" opacity="0.4"/></g></g>`,
+  };
+  return props[kind] || '';
+}
+
+// ---- the proscenium stage, split into balanced parts so React can slot the
+// live <canvas> silhouette (or the SVG shadow-pet) inside the clip group. ----
+export function stageParts(w: number, h: number, { glow = 1, props = ['door', 'window'] as string[], id = 's' } = {}) {
+  const x = 0, y = 0;
+  const iw = w - 40, ih = h - 46, ix = x + 20, iy = y + 18;
+  let shad = '';
+  if (props.includes('window')) shad += shadowProp('window', ix + iw * 0.12, iy + ih * 0.14, iw * 0.2);
+  if (props.includes('door')) shad += shadowProp('door', ix + iw * 0.7, iy + ih * 0.1, iw * 0.26);
+  if (props.includes('bowl')) shad += shadowProp('bowl', ix + iw * 0.2, iy + ih * 0.78, iw * 0.12);
+  if (props.includes('bed')) shad += shadowProp('bed', ix + iw * 0.62, iy + ih * 0.8, iw * 0.3);
+  const cid = `scrimClip_${id}`;
+  const scrimInner = `
+    <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="url(#scrimR)" opacity="${0.55 + 0.45 * glow}"/>
+    <rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="url(#weave)"/>
+    <rect x="${ix}" y="${iy + ih * 0.66}" width="${iw}" height="${ih * 0.34}" fill="${P.amberDp}" opacity="0.5"/>
+    ${shad}`;
+  const dim = `<rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="${P.sil}" opacity="${(1 - glow) * 0.35}"/>`;
+  const frame = `
+    <g filter="url(#cut2)">
+      <path d="M${x} ${y + h} V${y + 14} a14 14 0 0 1 14 -14 H${x + w - 14} a14 14 0 0 1 14 14 V${y + h} h-20 V${y + 30} a10 10 0 0 0 -10 -10 H${x + 30} a10 10 0 0 0 -10 10 V${y + h} Z" fill="${P.ink}"/>
+    </g>
+    <path d="M${ix} ${iy + 2} H${ix + iw}" stroke="${P.amber}" stroke-width="2" opacity="0.5"/>
+    <rect x="${ix - 2}" y="${iy - 2}" width="${iw + 4}" height="${ih + 4}" rx="15" fill="none" stroke="${P.amberDp}" stroke-width="1.5" opacity="0.6"/>
+    <g filter="url(#cut)"><path d="M${x} ${y + h - 14} h${w} v14 a8 8 0 0 1 -8 8 H${x + 8} a8 8 0 0 1 -8 -8 Z" fill="${P.stage}"/></g>`;
+  return { cid, scrimInner, dim, frame, scrim: { x: ix, y: iy, w: iw, h: ih } };
+}
+
+// ---- brand: the eye-'e', the wordmark, the app mark -----------------------
+function eyeE(cx: number, cy: number, R: number, { look = 0, cream = P.creamHi, plain = false } = {}) {
+  const r = R * 0.58;
+  const iy = cy - R * 0.15;
+  const iris = `
+    <circle cx="${cx + look}" cy="${iy}" r="${R * 0.3}" fill="${P.amber}"/>
+    <circle cx="${cx + look}" cy="${iy}" r="${R * 0.15}" fill="${P.ink}"/>
+    <circle cx="${cx + look + R * 0.11}" cy="${iy - R * 0.11}" r="${R * 0.07}" fill="${cream}"/>`;
+  if (plain) {
+    return `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${P.ink}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${cream}"/>${iris}`;
+  }
+  const barY = cy + R * 0.3, barH = R * 0.26;
+  const ax = cx + (R - 2) * Math.cos(0.34), ay = cy + (R - 2) * Math.sin(0.34);
+  return `
+  <circle cx="${cx}" cy="${cy}" r="${R}" fill="${P.ink}"/>
+  <circle cx="${cx}" cy="${cy}" r="${r}" fill="${cream}"/>
+  <rect x="${cx - R}" y="${barY - barH / 2}" width="${2 * R}" height="${barH}" fill="${P.ink}"/>
+  <circle cx="${ax}" cy="${ay}" r="${R * 0.26}" fill="${cream}"/>
+  ${iris}`;
+}
+export function wordmark(x: number, y: number, s = 1, { underline = true } = {}) {
+  const ink = P.ink;
+  const K = `
+    <rect x="0" y="-120" width="30" height="120" rx="10" fill="${ink}"/>
+    <path d="M26 -62 L86 -120" stroke="${ink}" stroke-width="30" stroke-linecap="round"/>
+    <path d="M24 -58 L92 2" stroke="${ink}" stroke-width="30" stroke-linecap="round"/>`;
+  const eye1 = eyeE(158, -48, 47, { look: 3 });
+  const eye2 = eyeE(262, -48, 47, { look: 3 });
+  const p = `
+    <g transform="translate(322 0)">
+      <rect x="0" y="-92" width="29" height="150" rx="12" fill="${ink}"/>
+      <circle cx="46" cy="-46" r="46" fill="${ink}"/>
+      <circle cx="52" cy="-46" r="21" fill="${P.creamHi}"/>
+    </g>`;
+  const und = underline ? `<path d="M4 26 q210 -12 414 0" stroke="${P.amber}" stroke-width="9" fill="none" stroke-linecap="round" filter="url(#cut)"/>` : '';
+  return `<g transform="translate(${x} ${y}) scale(${s})"><g filter="url(#cut)">${K}${p}</g>${eye1}${eye2}${und}</g>`;
+}
+export function appMark(x: number, y: number, sz: number) {
+  const r = sz * 0.22;
+  return `<g transform="translate(${x} ${y})">
+    <g filter="url(#drop2)"><g filter="url(#cut2)"><rect x="0" y="0" width="${sz}" height="${sz}" rx="${sz * 0.24}" fill="${P.ink}"/></g></g>
+    <rect x="${sz * 0.08}" y="${sz * 0.08}" width="${sz * 0.84}" height="${sz * 0.84}" rx="${sz * 0.18}" fill="none" stroke="${P.amberDp}" stroke-width="${sz * 0.015}" opacity="0.6"/>
+    ${eyeE(sz * 0.34, sz * 0.44, r, { look: sz * 0.02, cream: P.cream, plain: true })}
+    ${eyeE(sz * 0.66, sz * 0.44, r, { look: sz * 0.02, cream: P.cream, plain: true })}
+    <path d="M${sz * 0.28} ${sz * 0.72} q${sz * 0.22} ${sz * 0.12} ${sz * 0.44} 0" stroke="${P.amber}" stroke-width="${sz * 0.035}" fill="none" stroke-linecap="round"/>
+  </g>`;
+}
+// the two amber watching eyes = the "ee" of Keep (chrome mark)
+export function eyesMark(x: number, y: number, s = 1) {
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+    <circle cx="0" cy="0" r="9" fill="${P.creamHi}" stroke="${P.ink}" stroke-width="1.6"/>
+    <circle cx="20" cy="0" r="9" fill="${P.creamHi}" stroke="${P.ink}" stroke-width="1.6"/>
+    <circle cx="1.5" cy="0" r="4" fill="${P.amber}"/><circle cx="21.5" cy="0" r="4" fill="${P.amber}"/>
+    <circle cx="1.5" cy="0" r="1.8" fill="${P.ink}"/><circle cx="21.5" cy="0" r="1.8" fill="${P.ink}"/></g>`;
+}
+
+// ---- day/night paper wheel; frac 0..1 across the day ----------------------
+export function dayNightWheel(cx: number, cy: number, r: number, frac: number) {
+  const ang = frac * 360 - 90;
+  const rad = (ang * Math.PI) / 180;
+  const sx = cx + Math.cos(rad) * (r - 8), sy = cy + Math.sin(rad) * (r - 8);
+  const night = frac > 0.5;
+  return `
+  <g filter="url(#drop)"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${night ? P.stage : P.paper2}"/></g>
+  <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${P.ink2}" stroke-width="1.5" stroke-dasharray="2 4" opacity="0.5"/>
+  <circle cx="${cx}" cy="${cy}" r="${r - 1}" fill="none" stroke="${P.ink}" stroke-width="1"/>
+  <circle cx="${sx}" cy="${sy}" r="6" fill="${night ? P.glow : P.amber}" filter="url(#bloomS)"/>
+  <circle cx="${sx}" cy="${sy}" r="4.5" fill="${night ? P.creamHi : P.amberHi}"/>
+  ${night ? `<path d="M${sx + 3} ${sy - 3} a4 4 0 1 0 0 6 a3 3 0 0 1 0 -6Z" fill="${P.stage}"/>` : ''}`;
+}
+
+// a small shadow-pet thumbnail on amber (for timeline / alert)
+export function shadowThumb(pose: PetPose, w = 72, h = 72, s = 0.24) {
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">
+    <rect width="${w}" height="${h}" fill="url(#scrimR)"/>${shadowPet(pose, w / 2, h - 6, s)}</svg>`;
+}
