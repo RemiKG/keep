@@ -68,3 +68,51 @@ export class AudioReflex {
 
   /** Call ~25×/s. Returns instantaneous VAD + a classified event when one just ended. */
   poll(): AudioRead {
+    if (!this.analyser) return { loud: false, rms: 0 };
+    const f = this.feat();
+    const loud = f.rms > GATE;
+    if (loud) {
+      this.inEvent = true; this.silence = 0; this.frames.push(f);
+      if (this.frames.length > 90) this.frames.shift(); // ~3.5s cap
+      return { loud, rms: f.rms };
+    }
+    if (this.inEvent) {
+      this.silence++;
+      if (this.silence > 6 && this.frames.length >= 2) { // ~250ms of quiet ends the event
+        const ev = classify(this.frames, this.frames.length / 25);
+        this.inEvent = false; this.frames = [];
+        return { loud: false, rms: f.rms, sound: ev.sound, conf: ev.conf };
+      }
+    }
+    return { loud, rms: f.rms };
+  }
+}
+
+function classify(frames: FrameFeat[], durSec: number): { sound?: SoundClass; conf: number } {
+  const n = frames.length;
+  const avg = (k: keyof FrameFeat) => frames.reduce((s, f) => s + (f[k] as number), 0) / n;
+  const peakRms = Math.max(...frames.map((f) => f.rms));
+  const centroid = avg('centroid');
+  const flat = avg('flat'); // high = noisy/broadband, low = tonal
+  const flux = avg('flux');
+  const high = avg('high'), vhigh = avg('vhigh'), mid = avg('mid');
+  const scores: Record<SoundClass, number> = { bark: 0, whine: 0, meow: 0, crash: 0, alarm: 0, doorbell: 0 };
+
+  // crash: brief, very loud, impulsive, broadband
+  scores.crash = (durSec < 0.6 ? 1 : 0.2) + (peakRms > 0.28 ? 1 : 0) + flat * 1.4 + flux * 3;
+  // alarm: long, tonal, high-frequency, steady
+  scores.alarm = (durSec > 0.7 ? 1.2 : 0) + (centroid > 2600 ? 1.2 : 0) + (1 - flat) + vhigh * 1.6;
+  // doorbell: short-medium tonal ding, mid-high
+  scores.doorbell = (durSec > 0.25 && durSec < 1.3 ? 1 : 0) + (1 - flat) * 1.1 + (centroid > 900 && centroid < 2600 ? 1 : 0);
+  // bark: short, loud, broadband, low-mid
+  scores.bark = (durSec < 0.7 ? 1 : 0) + (peakRms > 0.16 ? 0.9 : 0) + flat + (mid + avg('low')) * 1.2;
+  // whine: sustained, tonal, mid-high, moderate energy
+  scores.whine = (durSec > 0.35 ? 1.1 : 0) + (1 - flat) + (high + mid > 0.6 ? 1 : 0) + (peakRms < 0.28 ? 0.5 : 0);
+  // meow: short, tonal, mid
+  scores.meow = (durSec > 0.15 && durSec < 0.8 ? 1 : 0) + (1 - flat) + (mid > 0.4 ? 1 : 0) + (centroid > 500 && centroid < 1800 ? 0.8 : 0);
+
+  let bestK: SoundClass = 'bark', bestV = -1, total = 0;
+  (Object.keys(scores) as SoundClass[]).forEach((k) => { total += scores[k]; if (scores[k] > bestV) { bestV = scores[k]; bestK = k; } });
+  const conf = total > 0 ? Math.min(0.97, 0.42 + (bestV / total) * 0.6) : 0.3;
+  return { sound: bestK, conf };
+}
