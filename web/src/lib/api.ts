@@ -58,3 +58,66 @@ export async function cloudChat(messages: ChatMsg[], ctx: { pet: string; situati
 }
 
 /** Qwen TTS. Returns an object URL for the spoken WAV, or {cloudless} to fall back to Web Speech. */
+export async function cloudTTS(text: string, voice: string): Promise<{ url: string; bytes: number } | { cloudless: true }> {
+  try {
+    const r = await fetch(api('/tts'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, voice }) });
+    const ct = r.headers.get('content-type') || '';
+    if (ct.includes('audio')) {
+      const buf = await r.arrayBuffer();
+      const url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+      return { url, bytes: buf.byteLength };
+    }
+    return { cloudless: true };
+  } catch {
+    return { cloudless: true };
+  }
+}
+
+export async function cloudEmbed(texts: string[]): Promise<{ vectors: number[][] } | { cloudless: true }> {
+  try {
+    const r = await fetch(api('/embed'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texts }) });
+    const j = await r.json();
+    if (j && Array.isArray(j.vectors)) return { vectors: j.vectors };
+    return { cloudless: true };
+  } catch {
+    return { cloudless: true };
+  }
+}
+
+/** Owner voice enrollment from a 10–20s sample (opt-in). */
+export async function cloudEnroll(sampleDataUrl: string): Promise<{ voiceId: string } | { cloudless: true }> {
+  try {
+    const r = await fetch(api('/enroll'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sample: sampleDataUrl }) });
+    const j = await r.json();
+    if (j && j.voiceId) return { voiceId: j.voiceId };
+    return { cloudless: true };
+  } catch {
+    return { cloudless: true };
+  }
+}
+
+export type AlertPayload = {
+  pair: string;
+  title: string;
+  why: string;
+  pose: string;
+  channels: { telegram: boolean; email: boolean; secondPhone: boolean };
+};
+export async function sendAlert(p: AlertPayload): Promise<{ delivered: string[]; sse: boolean }> {
+  try {
+    const r = await fetch(api('/alert'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(p) });
+    const j = await r.json();
+    return { delivered: j.delivered || [], sse: !!j.sse };
+  } catch {
+    return { delivered: [], sse: false };
+  }
+}
+
+/** Subscribe a second device to the owner's alert stream (SSE, no account needed). */
+export function subscribeAlerts(pair: string, onAlert: (a: any) => void): () => void {
+  const es = new EventSource(api(`/alerts/stream?pair=${encodeURIComponent(pair)}`));
+  es.addEventListener('alert', (ev) => {
+    try { onAlert(JSON.parse((ev as MessageEvent).data)); } catch { /* ignore */ }
+  });
+  return () => es.close();
+}
