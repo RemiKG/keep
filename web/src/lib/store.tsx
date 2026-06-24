@@ -158,3 +158,163 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       enqueue(ev).catch(() => { });
       queueDepth().then((q) => setMeters((m) => ({ ...m, queue: q })));
       return;
+    }
+
+    // 4) escalate — but only on a strong trigger, debounced, under quota
+    const strong = (ev.modality === 'audio') || ev.zone === 'door' || (ev.motion || 0) > 0.5;
+    if (!strong) return;
+    if (Date.now() - lastReasonAt.current < 3000) return;
+    if (!underQuota(cloudLog.current.map((x) => x.ts), s.guards.maxCloudPerHour)) { setToast('Cloud quota reached this hour — watching on-device.'); return; }
+    lastReasonAt.current = Date.now();
+    void reasonNow(ev.ts);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addTimeline]);
+
+  const handleMeters = useCallback((m: { fps?: number; latMs?: number; backend?: string; motion?: number }) => {
+    setMeters((prev) => ({ ...prev, ...(m.fps !== undefined ? { fps: m.fps } : {}), ...(m.latMs !== undefined ? { latMs: m.latMs } : {}) }));
+  }, []);
+
+  // ---- reasoning (cloud → else local) ----
+  const reasonNow = useCallback(async (triggerTs: number) => {
+    const s = sRef.current; const h = hRef.current;
+    const events = recent.current.slice(-12);
+    let keyframe: string | undefined;
+    let kb = Math.max(0.2, JSON.stringify(events).length / 1024);
+    if (s.privacy === 'blur' && engineRef.current) {
+      const kf = await engineRef.current.keyframe().catch(() => null);
+      if (kf) { keyframe = kf; kb += (kf.length * 0.75) / 1024; }
+    }
+    let sit: Situation;
+    if (onRef.current && h.cloud) {
+      cloudLog.current.push({ ts: Date.now(), kb }); refreshCloudMeters();
+      const res = await cloudReason({ events, pet: s.pet, privacy: s.privacy, keyframe });
+      sit = 'situation' in res ? res.situation : localInterpret(events, s.pet);
+      if (!('situation' in res)) setToast('Cloud read unavailable — using the on-device read.');
+    } else {
+      sit = localInterpret(events, s.pet);
+    }
+    presentSituation(sit, triggerTs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const presentSituation = useCallback((sit: Situation, triggerTs: number) => {
+    const s = sRef.current;
+    setSituation(sit);
+    addTimeline({ type: 'reading', title: sit.behaviour, meta: `${sit.mood} · urgency ${sit.urgency} · ${sit.confidence}%${sit.source === 'local' ? ' · local' : ''}`, situation: sit, pose: sit.urgency >= 2 ? 'door' : 'stand' });
+    const isDemo = modeRef.current === 'demo';
+    // The demo always shows the nod (the money shot). Live respects the urgency
+    // gate, quiet hours, and any blessed auto-soothe pattern.
+    const gate = isDemo || (sit.urgency >= s.urgencyThreshold && shouldPing(sit.urgency, s));
+    if (gate) {
+      const blessed = isDemo ? null : blessedAutoSoothe(sit.need, sit.mood, s);
+      if (blessed) {
+        addTimeline({ type: 'system', title: `Auto-soothe (${blessed}) — you blessed this pattern`, meta: 'acting without asking' });
+        void act(sit, triggerTs);
+      } else {
+        setKeeperPose('ask'); woodClack();
+        setAsk({ prompt: `Want me to tell ${s.pet} you're coming?`, note: 'Speak · ping you · log it' });
+        pendingAct.current = () => void act(sit, triggerTs);
+      }
+    } else {
+      setKeeperPose('watch');
+    }
+  }, [addTimeline]);
+
+  const act = useCallback(async (sit: Situation, triggerTs: number) => {
+    const s = sRef.current; const h = hRef.current;
+    setAsk(null); setKeeperPose('raise');
+    const line = pickSpokenLine(sit, s.pet);
+    setSpeaking({ line, via: 'none' });
+    const via = await speak(line, s.voice, h.cloud);
+    setSpeaking({ line, via });
+    addTimeline({ type: 'message', title: `Spoke to ${s.pet}: "${line}"`, meta: via === 'qwen' ? `${s.voice} · Qwen TTS` : via === 'speech' ? 'device voice' : 'muted' });
+    // owner alert (real): comms-MCP channels + SSE second device + local notification
+    const res = await sendAlert({ pair: s.pairCode, title: `${s.pet} needs ${shortNeed(sit.need)}`, why: sit.why, pose: 'door', channels: s.comms });
+    const delivered = [...res.delivered]; if (res.sse) delivered.push('second device');
+    notify(`${s.pet} — ${sit.behaviour}`, sit.why);
+    addTimeline({ type: 'alert', title: `Told you: ${s.pet} needs ${shortNeed(sit.need)}`, meta: delivered.length ? `sent · ${delivered.join(', ')}` : 'logged (no channel configured)' });
+    const e2e = Math.max(0.4, (Date.now() - triggerTs) / 1000);
+    setMeters((m) => ({ ...m, e2e: Math.round(e2e * 10) / 10 }));
+    setTimeout(() => { setKeeperPose('settle'); setSpeaking(null); }, 4500);
+    setTimeout(() => setKeeperPose('watch'), 7000);
+  }, [addTimeline]);
+
+  const nod = useCallback(() => { const a = pendingAct.current; pendingAct.current = null; setAsk(null); a?.(); }, []);
+  const dismissAsk = useCallback(() => { pendingAct.current = null; setAsk(null); setKeeperPose('watch'); addTimeline({ type: 'system', title: 'You chose "Not now" — nothing sent', meta: 'human-in-the-loop' }); }, [addTimeline]);
+
+  // ---- reconnect back-fill ----
+  const onReconnect = useCallback(async () => {
+    const s = sRef.current; const h = hRef.current;
+    const q = await drainQueue().catch(() => [] as ReflexEvent[]);
+    setMeters((m) => ({ ...m, queue: 0 }));
+    if (!q.length) return;
+    const t0 = performance.now();
+    let title = summarizeQueue(q, s.pet).title;
+    if (h.cloud) {
+      cloudLog.current.push({ ts: Date.now(), kb: Math.max(0.3, JSON.stringify(q).length / 1024) }); refreshCloudMeters();
+      const res = await cloudReason({ events: q, pet: s.pet, privacy: s.privacy });
+      if ('situation' in res) title = `While you were offline: ${res.situation.behaviour.toLowerCase()} — ${res.situation.why}`;
+    }
+    const backfillLat = Math.round(((performance.now() - t0) / 1000) * 10) / 10;
+    setMeters((m) => ({ ...m, backfillLat }));
+    addTimeline({ type: 'backfill', offline: true, pose: 'offline', title, meta: `${h.cloud ? 'Qwen back-fill' : 'reconciled on-device'} · queued ${q.length}` });
+    setToast(h.cloud ? 'Back online — Qwen back-filled the missed story.' : 'Back online — reconciled the offline stretch on-device.');
+  }, [addTimeline]);
+
+  // ---- lifecycle ----
+  const startLive = useCallback(async () => {
+    stopAll();
+    await requestNotify();
+    const { ReflexEngine } = await import('../reflex/engine');
+    const eng = new ReflexEngine({ onReflex: handleReflex, onMeters: handleMeters, onStatus: setStatus });
+    engineRef.current = eng;
+    const r = await eng.start();
+    setCamera(r.video && r.audio ? 'both' : r.video ? 'video' : r.audio ? 'audio' : 'denied');
+    if (!r.video && !r.audio) { setMode('idle'); return; }
+    setMode('live'); setKeeperPose('watch');
+    addTimeline({ type: 'system', title: `Started keeping watch over ${sRef.current.pet}`, meta: `${r.video ? 'camera' : ''}${r.video && r.audio ? ' + ' : ''}${r.audio ? 'mic' : ''} · on-device` });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handleReflex, handleMeters, addTimeline]);
+
+  const startDemo = useCallback(() => {
+    stopAll();
+    setMode('demo'); setCamera('off'); setStatus('DEMO — sample pet');
+    const hooks: DemoHooks = {
+      setPose: setDemoPose, setStatus,
+      pushReflex: handleReflex,
+      forceSituation: (sit, ts) => presentSituation({ ...sit, ts: Date.now() }, ts),
+      autoNod: () => nod(),
+      meters: (m) => setMeters((prev) => ({ ...prev, ...m })),
+      toast: setToast,
+    };
+    demoStop.current = runDemo(hooks, sRef.current.pet);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handleReflex, presentSituation, nod]);
+
+  const stopAll = useCallback(() => {
+    engineRef.current?.stop(); engineRef.current = null;
+    demoStop.current?.(); demoStop.current = null;
+    setMode('idle'); setSituation(null); setAsk(null); setSpeaking(null); setKeeperPose('watch'); setCrash(null);
+  }, []);
+
+  const askKeeper = useCallback(async (question: string): Promise<string> => {
+    const s = sRef.current; const h = hRef.current;
+    addTimeline({ type: 'message', title: `You asked: "${question}"` });
+    if (onRef.current && h.cloud) {
+      const res = await cloudChat([{ role: 'user', content: question }], { pet: s.pet, situation });
+      if ('reply' in res) return res.reply;
+    }
+    // local answer from the current read
+    if (situation) return `${situation.behaviour}. ${situation.why} (On-device read — cloud chat is off right now.)`;
+    return `I'm keeping watch on ${s.pet} — nothing notable right now. (On-device read; cloud chat is off.)`;
+  }, [addTimeline, situation]);
+
+  useEffect(() => () => stopAll(), [stopAll]);
+
+  const value: Store = {
+    settings, health, online, mode, meters, status, situation, keeperPose, ask, speaking, timeline, crash, toast, camera, demoPose, safetyGlow, ready, heard,
+    updateSettings, startLive, startDemo, stopAll, nod, dismissAsk, askKeeper, clearToast: () => setToast(null), setDemoPose, triggerReasonManual: () => void reasonNow(Date.now()),
+    attachCanvas: (el) => engineRef.current?.setCanvas(el),
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
