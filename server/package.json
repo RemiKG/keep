@@ -1,0 +1,17 @@
+{
+  "name": "@keep/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Keep's thin cloud cortex — proxies Qwen (dashscope-intl), runs comms-MCP alerts, and mirrors the timeline for the owner's second device. Keys stay server-side.",
+  "main": "src/index.mjs",
+  "scripts": {
+    "dev": "node --watch src/index.mjs",
+    "start": "node src/index.mjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "nodemailer": "^6.9.16"
+  }
+}
