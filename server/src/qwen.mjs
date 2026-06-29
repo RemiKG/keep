@@ -1,0 +1,60 @@
+// qwen.mjs — Keep's cloud cortex client. ALL Qwen inference runs on Qwen Cloud's
+// managed API (DashScope International) — never a self-hosted model. The API key
+// stays server-side; the browser never sees it. This is the code file that shows
+// the dashscope-intl base URL for the deployment-proof / Stage-One gate.
+//
+//   Base URL:  https://dashscope-intl.aliyuncs.com/compatible-mode/v1   (OpenAI-compatible)
+//   Native:    https://dashscope-intl.aliyuncs.com/api/v1               (TTS / voice)
+//   Auth:      Authorization: Bearer $DASHSCOPE_API_KEY   (an "sk-" key)
+
+export const DASHSCOPE_BASE_URL = process.env.DASHSCOPE_BASE_URL || 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
+export const DASHSCOPE_NATIVE_BASE = process.env.DASHSCOPE_NATIVE_BASE || 'https://dashscope-intl.aliyuncs.com/api/v1';
+
+const KEY = () => process.env.DASHSCOPE_API_KEY || '';
+export const cloudEnabled = () => KEY().length > 0;
+
+export const MODELS = {
+  vl: process.env.QWEN_VL_MODEL || 'qwen3-vl-plus',
+  report: process.env.QWEN_REPORT_MODEL || 'qwen3.7-plus',
+  chat: process.env.QWEN_CHAT_MODEL || 'qwen3.7-max',
+  tts: process.env.QWEN_TTS_MODEL || 'qwen3-tts-flash',
+  embed: process.env.QWEN_EMBED_MODEL || 'text-embedding-v4',
+};
+
+const TIMEOUT = 30_000;
+const headers = () => ({ 'content-type': 'application/json', authorization: `Bearer ${KEY()}` });
+
+async function chat(model, messages, { json = false, max_tokens = 700, temperature = 0.4 } = {}) {
+  const body = { model, messages, max_tokens, temperature };
+  if (json) body.response_format = { type: 'json_object' }; // qwen3.7-plus structured output
+  const r = await fetch(`${DASHSCOPE_BASE_URL}/chat/completions`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) });
+  if (!r.ok) throw new Error(`qwen ${model} ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+  const j = await r.json();
+  return j.choices?.[0]?.message?.content ?? '';
+}
+
+/** qwen3-vl-plus — ground a face-blurred keyframe into fine detail. */
+export async function groundKeyframe(dataUrl, hint = '') {
+  const content = [{ type: 'text', text: `You observe a pet on a home camera. In ONE sentence, describe only the pet's posture, ears, tail, gaze, and any nearby bowl/door/window. ${hint} Never describe or identify any person.` }];
+  if (dataUrl) content.push({ type: 'image_url', image_url: { url: dataUrl } });
+  return chat(MODELS.vl, [{ role: 'user', content }], { max_tokens: 160, temperature: 0.2 });
+}
+
+const SYS_REPORT = `You are Keep — a careful, warm, HEDGING pet keeper. From a stream of on-device reflex events (and optional vision grounding), infer one honest situation report about the pet. You are NOT a vet: never diagnose illness — at most say "seems off, and here's why". Prefer low urgency; only raise it with clear cross-modal/temporal evidence. Return STRICT JSON only, with keys:
+{"behaviour": string, "need": string, "mood": string, "urgency": 0|1|2|3, "confidence": 0-100, "why": string}
+"why" must cite the concrete evidence (zone, sound, timing) in one short sentence.`;
+
+/** qwen3.7-plus (structured output) — the situation report. */
+export async function situationReport(events, pet, grounding = '') {
+  const lines = events.map((e) => {
+    if (e.modality === 'audio') return `- ${new Date(e.ts).toLocaleTimeString()} HEARD ${e.sound} (${Math.round((e.audioConf || 0) * 100)}%)`;
+    return `- ${new Date(e.ts).toLocaleTimeString()} SAW ${e.present ? `${e.petClass || 'pet'} ${e.pose || ''} in ${e.zone || 'room'} (motion ${(e.motion || 0).toFixed(2)})` : 'no pet in frame'}`;
+  }).join('\n');
+  const user = `Pet: ${pet}\nReflex events (oldest→newest):\n${lines}\n${grounding ? `Vision grounding: ${grounding}\n` : ''}Return ONLY the JSON.`;
+  const raw = await chat(MODELS.report, [{ role: 'system', content: SYS_REPORT }, { role: 'user', content: user }], { json: true, max_tokens: 380, temperature: 0.3 });
+  return parseSituation(raw);
+}
+
+/** qwen3.7-max — the owner chat / decision voice. */
+export async function chatReply(messages, ctx) {
+  const sys = `You are Keep, the keeper watching ${ctx.pet}. Answer the owner warmly and briefly (2-3 sentences), grounded in the current read. Hedge honestly; you are not a vet.${ctx.situation ? ` Current read: ${JSON.stringify(ctx.situation)}` : ''}`;
