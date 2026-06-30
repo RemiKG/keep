@@ -58,3 +58,57 @@ export async function situationReport(events, pet, grounding = '') {
 /** qwen3.7-max — the owner chat / decision voice. */
 export async function chatReply(messages, ctx) {
   const sys = `You are Keep, the keeper watching ${ctx.pet}. Answer the owner warmly and briefly (2-3 sentences), grounded in the current read. Hedge honestly; you are not a vet.${ctx.situation ? ` Current read: ${JSON.stringify(ctx.situation)}` : ''}`;
+  return chat(MODELS.chat, [{ role: 'system', content: sys }, ...messages], { max_tokens: 260, temperature: 0.6 });
+}
+
+/** qwen3-tts-flash (native) — speak the line; returns { buffer, contentType }. */
+export async function tts(text, voice) {
+  const r = await fetch(`${DASHSCOPE_NATIVE_BASE}/services/aigc/multimodal-generation/generation`, {
+    method: 'POST', headers: headers(), signal: AbortSignal.timeout(TIMEOUT),
+    body: JSON.stringify({ model: MODELS.tts, input: { text: String(text).slice(0, 590), voice } }),
+  });
+  if (!r.ok) throw new Error(`tts ${r.status}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+  const j = await r.json();
+  const url = j.output?.audio?.url || j.output?.audio_url || j.output?.url;
+  if (!url) throw new Error('tts: no audio url in response');
+  const a = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT) });
+  const buf = Buffer.from(await a.arrayBuffer());
+  return { buffer: buf, contentType: a.headers.get('content-type') || 'audio/wav' };
+}
+
+/** text-embedding-v4 — per-pet calibration vectors. */
+export async function embed(texts) {
+  const r = await fetch(`${DASHSCOPE_BASE_URL}/embeddings`, { method: 'POST', headers: headers(), signal: AbortSignal.timeout(TIMEOUT), body: JSON.stringify({ model: MODELS.embed, input: texts }) });
+  if (!r.ok) throw new Error(`embed ${r.status}`);
+  const j = await r.json();
+  return (j.data || []).sort((a, b) => a.index - b.index).map((d) => d.embedding);
+}
+
+/** qwen-voice-enrollment — opt-in owner voice clone (best-effort; preset stays default). */
+export async function enroll(sampleUrl) {
+  const r = await fetch(`${DASHSCOPE_NATIVE_BASE}/services/audio/tts/customization`, {
+    method: 'POST', headers: headers(), signal: AbortSignal.timeout(TIMEOUT),
+    body: JSON.stringify({ model: 'qwen-voice-enrollment', input: { action: 'create_voice', target_model: MODELS.tts, audio: { data: sampleUrl } } }),
+  });
+  if (!r.ok) throw new Error(`enroll ${r.status}`);
+  const j = await r.json();
+  const voiceId = j.output?.voice_id || j.output?.voice || null;
+  if (!voiceId) throw new Error('enroll: no voice id');
+  return voiceId;
+}
+
+function parseSituation(raw) {
+  let txt = String(raw).trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
+  const m = txt.match(/\{[\s\S]*\}/);
+  if (m) txt = m[0];
+  const o = JSON.parse(txt);
+  const clampU = Math.max(0, Math.min(3, Math.round(Number(o.urgency ?? 1))));
+  return {
+    behaviour: String(o.behaviour || 'In the room').slice(0, 80),
+    need: String(o.need || 'Nothing pressing').slice(0, 80),
+    mood: String(o.mood || 'Calm').slice(0, 40),
+    urgency: clampU,
+    confidence: Math.max(0, Math.min(100, Math.round(Number(o.confidence ?? 60)))),
+    why: String(o.why || '').slice(0, 240),
+  };
+}
