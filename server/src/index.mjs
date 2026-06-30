@@ -68,3 +68,56 @@ app.post('/api/embed', async (req, res) => {
 
 // ---- enroll: opt-in owner voice clone ----
 app.post('/api/enroll', async (req, res) => {
+  if (!cloudEnabled()) return res.json({ cloudless: true });
+  try { res.json({ voiceId: await enroll((req.body || {}).sample) }); }
+  catch (e) { console.warn('[enroll]', e.message); res.json({ cloudless: true }); }
+});
+
+// ---- owner alert: comms-MCP channels + SSE to the second device ----
+const subs = new Map(); // pairCode -> Set<res>
+function publish(pair, data) {
+  const set = pair && subs.get(pair);
+  if (set) for (const r of set) { try { r.write(`event: alert\ndata: ${JSON.stringify(data)}\n\n`); } catch { /* */ } }
+  return !!(set && set.size);
+}
+app.post('/api/alert', async (req, res) => {
+  const { pair, title, why, pose, channels = {} } = req.body || {};
+  const text = `🐾 ${title}\n${why}`;
+  const delivered = [];
+  if (channels.telegram && (await sendTelegram(text))) delivered.push('Telegram');
+  if (channels.email && (await sendEmail(title, why))) delivered.push('Email');
+  const sse = publish(pair, { title, why, pose, ts: Date.now() });
+  res.json({ delivered, sse });
+});
+app.post('/api/home', async (req, res) => { res.json({ ok: await homeWebhook(req.body || {}) }); });
+
+app.get('/api/alerts/stream', (req, res) => {
+  const pair = String(req.query.pair || '');
+  res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+  res.flushHeaders?.();
+  res.write('event: hello\ndata: {}\n\n');
+  const set = subs.get(pair) || new Set();
+  set.add(res); subs.set(pair, set);
+  const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch { /* */ } }, 25_000);
+  req.on('close', () => { clearInterval(ping); set.delete(res); if (!set.size) subs.delete(pair); });
+});
+
+// ---- static PWA + SPA fallback ----
+const dist = resolve(here, '../../web/dist');
+if (existsSync(dist)) {
+  app.use(express.static(dist, { index: false, maxAge: '1h' }));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(resolve(dist, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => res.type('text').send('Keep backend is running. Build the web app first: `npm run build`.'));
+}
+
+const PORT = Number(process.env.PORT || 8787);
+app.listen(PORT, () => {
+  console.log(`\n  Keep — the keeper is listening on http://localhost:${PORT}`);
+  console.log(`  cloud cortex: ${cloudEnabled() ? 'LIVE (Qwen key set)' : 'off (on-device only — set DASHSCOPE_API_KEY to enable)'}`);
+  const c = commsStatus();
+  console.log(`  comms: telegram=${c.telegram} email=${c.email} home-webhook=${c.webhook}  ·  base=${DASHSCOPE_BASE_URL}\n`);
+});
