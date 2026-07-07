@@ -88,3 +88,43 @@ docker run -p 8787:8787 --env-file .env keep
 comms-MCP server (optional, for the Qwen Responses-API MCP surface):
 
 ```bash
+node mcp/src/index.mjs      # SSE on http://localhost:8790/sse
+```
+
+### Configuration (everything degrades honestly)
+
+Copy `.env.example` → `.env`. **The entire core runs with none of it set** — on-device
+perception, the shadow transform, the local rule-based read, the local voice (Web Speech),
+local alerts, the timeline, the offline queue + instant crash alert. The variables light up
+the **optional** cloud cortex and owner comms; when a value is absent the app says so and
+keeps working on-device. It never fakes a cloud answer.
+
+| Variable | Enables |
+|---|---|
+| `DASHSCOPE_API_KEY` | The Qwen cloud cortex (VL grounding, situation report, chat, TTS, embeddings). Server-side only. |
+| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | Telegram owner alerts (via comms-MCP). |
+| `SMTP_URL` + `ALERT_EMAIL_TO` | Email owner alerts. |
+| `HOME_WEBHOOK_URL` | The optional smart-home nudge (never the core action). |
+
+`/api/health` reports which capabilities are live; the UI adapts to it.
+
+---
+
+## What is REAL
+
+Everything below genuinely works on a stranger's own phone and their own pet, with no
+account. A clearly-labelled pre-seeded demo (`DEMO — sample pet`) sits on top; the real
+path is the product.
+
+- **Their device's camera + mic** (`getUserMedia`) → the on-device reflex runs **real
+  in-browser inference**: COCO-SSD vision (presence / room-zone / posture / motion, on
+  WebGPU→WebGL→WASM) + a real acoustic **sound-event classifier + VAD** (bark · whine ·
+  meow · crash · alarm · doorbell) computed from the live mic. Not scripted.
+- **The shadow-puppet picture is a real on-device transform** of the frame (luminance →
+  two-tone silhouette). The **raw feed is never shown and never uploaded** — the
+  silhouette is all anyone sees. Privacy by construction.
+- **Qwen Cloud reasoning is real API traffic** (when a key is set) to `dashscope-intl`
+  through the backend. What escalates is a tiny distilled event (+ at most one **opt-in,
+  face-blurred** still) — never video.
+- **The action is real:** the phone speaks through its speaker (Web Speech always works;
+  Qwen TTS + opt-in owner voice-clone when the key is set) and the owner alert is a real
