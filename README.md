@@ -128,3 +128,33 @@ path is the product.
   face-blurred** still) — never video.
 - **The action is real:** the phone speaks through its speaker (Web Speech always works;
   Qwen TTS + opt-in owner voice-clone when the key is set) and the owner alert is a real
+  push (Telegram / email / a paired second device over SSE / a local Web Notification).
+- **The live meters read real values:** on-device FPS, per-frame latency, **bytes → cloud
+  this hour**, cloud-calls/hour, offline **queue depth**, and the measured local-alert
+  latency.
+- **Offline is real:** cut the network and the reflex keeps running and **queues** events;
+  a crash/alarm fires an **instant local alert with zero cloud** (measured ~0.02s here);
+  reconnect reconciles the missed stretch (Qwen back-fill when a key is set, on-device
+  otherwise).
+- **Persistence is real:** the paper timeline is append-only in **IndexedDB** (export as
+  NDJSON); per-pet calibration + settings persist locally. Raw A/V persists nowhere.
+
+### Honest limitations
+The detectors sometimes mis-see — which is *why* Keep hedges, gates every action behind
+your nod (unless you've blessed a pattern), and asks you when unsure. **Keep is not a vet**
+(it never diagnoses illness — a locked guard). Low light / tiny / chaotic multi-pet scenes
+are harder. Offline means local-only (dumber) until reconnect — shown live, not hidden. The
+in-browser audio classifier is classical DSP (real, always-on, works offline); a neural
+YAMNet-class model is a drop-in upgrade behind the same interface.
+
+---
+
+## Track fit
+A **Qwen-powered edge device** (a spare phone as the node) that **perceives via edge
+sensors** (in-browser vision + audio), **reasons via cloud APIs / Skills / MCP** (Qwen), and
+**acts locally** (spoken TTS + on-device alerts) — with real **edge-cloud orchestration**
+under bandwidth/latency constraints, **privacy-by-construction**, and **graceful offline
+degradation** proven live by the airplane-mode flip.
+
+## License
+MIT — see [LICENSE](LICENSE).
