@@ -82,6 +82,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const cloudLog = useRef<{ ts: number; kb: number }[]>([]);
   const lastReasonAt = useRef(0);
   const lastSoundReason = useRef<Record<string, number>>({});
+  const lastAudioReasonAt = useRef(0);
   const pendingAct = useRef<(() => void) | null>(null);
   const engineRef = useRef<ReflexEngine | null>(null);
   const demoStop = useRef<null | (() => void)>(null);
@@ -171,7 +172,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const key = ev.sound || ev.label;
       const cool = isSafety(ev) ? 300_000 : 120_000;
       if (Date.now() - (lastSoundReason.current[key] || 0) < cool) return;
+      // ambient noise flipping between classes still reads the cloud at most once a minute
+      if (Date.now() - lastAudioReasonAt.current < 60_000) return;
       lastSoundReason.current[key] = Date.now();
+      lastAudioReasonAt.current = Date.now();
     }
     if (!underQuota(cloudLog.current.map((x) => x.ts), s.guards.maxCloudPerHour)) { setToast('Cloud quota reached this hour — watching on-device.'); return; }
     lastReasonAt.current = Date.now();

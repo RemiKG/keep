@@ -97,7 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   urgencyThreshold: 2,
   quietHours: [22, 7],
   comms: { telegram: true, email: true, secondPhone: false },
-  guards: { neverVet: true, needNod: true, maxCloudPerHour: 6 },
+  guards: { neverVet: true, needNod: true, maxCloudPerHour: 30 },
   retention: '30d',
   onboarded: false,
   pairCode: '',

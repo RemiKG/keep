@@ -17,7 +17,7 @@ export interface EngineCbs {
 }
 
 const ZONE_LABEL: Record<string, string> = { door: 'at the door', window: 'by the window', bowl: 'at the bowl', bed: 'on the bed', room: 'in the room' };
-const POSE_LABEL: Record<string, string> = { nap: 'napping', sit: 'sitting', stand: 'standing', door: 'at the door' };
+const POSE_LABEL: Record<string, string> = { nap: 'napping', sit: 'sitting', stand: 'standing', door: 'waiting' };
 
 export class ReflexEngine {
   private video = document.createElement('video');

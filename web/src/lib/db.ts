@@ -29,7 +29,10 @@ export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now(
 // ---- settings -------------------------------------------------------------
 export async function getSettings(): Promise<Settings> {
   const s = (await (await db()).get('kv', 'settings')) as Settings | undefined;
-  return { ...DEFAULT_SETTINGS, ...(s || {}) };
+  const merged = { ...DEFAULT_SETTINGS, ...(s || {}) };
+  // lift quotas saved under an older, tighter default so nobody stays capped below it
+  if (merged.guards.maxCloudPerHour < DEFAULT_SETTINGS.guards.maxCloudPerHour) merged.guards = { ...merged.guards, maxCloudPerHour: DEFAULT_SETTINGS.guards.maxCloudPerHour };
+  return merged;
 }
 export async function saveSettings(s: Settings): Promise<void> {
   await (await db()).put('kv', s, 'settings');

@@ -312,7 +312,7 @@ export function SettingsScreen() {
               <div className="list">
                 <div className="row"><span style={{ color: 'var(--amber)' }}>●</span><div className="grow">Never diagnoses illness</div><span className="sub">LOCKED</span></div>
                 <div className="row"><span style={{ color: 'var(--amber)' }}>●</span><div className="grow">Every action needs your nod</div><span className="sub">LOCKED</span></div>
-                <div className="row"><span style={{ color: 'var(--amber)' }}>●</span><div className="grow">Max 6 cloud calls / hour</div><Toggle on={s.guards.maxCloudPerHour <= 6} onChange={(v) => st.updateSettings({ guards: { ...s.guards, maxCloudPerHour: v ? 6 : 60 } })} /></div>
+                <div className="row"><span style={{ color: 'var(--amber)' }}>●</span><div className="grow">Max 30 cloud calls / hour</div><Toggle on={s.guards.maxCloudPerHour <= 30} onChange={(v) => st.updateSettings({ guards: { ...s.guards, maxCloudPerHour: v ? 30 : 60 } })} /></div>
               </div>
               <hr className="rule" />
               <div className="row"><span className="kicker grow">TIMELINE</span><Segmented opts={['7d', '30d', 'forever']} sel={['7d', '30d', 'forever'].indexOf(s.retention)} onSel={(i) => st.updateSettings({ retention: (['7d', '30d', 'forever'] as const)[i] })} /></div>
