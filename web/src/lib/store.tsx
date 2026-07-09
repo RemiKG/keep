@@ -81,6 +81,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const recent = useRef<ReflexEvent[]>([]);
   const cloudLog = useRef<{ ts: number; kb: number }[]>([]);
   const lastReasonAt = useRef(0);
+  const lastSoundReason = useRef<Record<string, number>>({});
   const pendingAct = useRef<(() => void) | null>(null);
   const engineRef = useRef<ReflexEngine | null>(null);
   const demoStop = useRef<null | (() => void)>(null);
@@ -164,6 +165,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const strong = (ev.modality === 'audio') || ev.zone === 'door' || (ev.motion || 0) > 0.5;
     if (!strong) return;
     if (Date.now() - lastReasonAt.current < 3000) return;
+    // a repeating sound (a beeping alarm, a barking spell) reads the cloud once,
+    // not once per beep — safety already fired locally above
+    if (ev.modality === 'audio') {
+      const key = ev.sound || ev.label;
+      const cool = isSafety(ev) ? 300_000 : 120_000;
+      if (Date.now() - (lastSoundReason.current[key] || 0) < cool) return;
+      lastSoundReason.current[key] = Date.now();
+    }
     if (!underQuota(cloudLog.current.map((x) => x.ts), s.guards.maxCloudPerHour)) { setToast('Cloud quota reached this hour — watching on-device.'); return; }
     lastReasonAt.current = Date.now();
     void reasonNow(ev.ts);
@@ -211,11 +220,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         addTimeline({ type: 'system', title: `Auto-soothe (${blessed}) — you blessed this pattern`, meta: 'acting without asking' });
         void act(sit, triggerTs);
       } else {
+        const h = hRef.current;
+        const canReach = (h.comms.telegram && s.comms.telegram) || (h.comms.email && s.comms.email) || s.comms.secondPhone;
         setKeeperPose('ask'); woodClack();
-        setAsk({ prompt: `Want me to tell ${s.pet} you're coming?`, note: 'Speak · ping you · log it' });
+        setAsk({ prompt: `Want me to tell ${s.pet} you're coming?`, note: canReach ? 'Speak · ping you · log it' : 'Speak · log it (no alert channel set up)' });
         pendingAct.current = () => void act(sit, triggerTs);
       }
     } else {
+      // never suppress silently: if only quiet hours held the ping, say so
+      if (!isDemo && sit.urgency >= s.urgencyThreshold && !shouldPing(sit.urgency, s)) {
+        setToast('Quiet hours — holding pings unless urgency hits 3.');
+        addTimeline({ type: 'system', title: 'Quiet hours — held the ping', meta: `urgency ${sit.urgency} · acts at urgency 3` });
+      }
       setKeeperPose('watch');
     }
   }, [addTimeline]);

@@ -345,7 +345,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
             <ShadowPet pose="stand" width={320} height={280} />
             <div className="reticle"><span className="tl" /><span className="tr" /><span className="bl" /><span className="br" /></div>
           </div>
-          <div className="found"><span className="dot" />Found a pet. Good framing — steady light.</div>
+          <div className="found"><span className="dot" />Frame the room like this — the keeper finds your pet once the camera starts.</div>
           <button className="btn btn-amber btn-block" style={{ marginTop: 18 }} onClick={() => setStep(1)}>Next ▸</button>
         </>)}
 

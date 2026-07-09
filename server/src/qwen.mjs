@@ -21,11 +21,12 @@ export const MODELS = {
   embed: process.env.QWEN_EMBED_MODEL || 'text-embedding-v4',
 };
 
-const TIMEOUT = 30_000;
+const TIMEOUT = 120_000;
 const headers = () => ({ 'content-type': 'application/json', authorization: `Bearer ${KEY()}` });
 
 async function chat(model, messages, { json = false, max_tokens = 700, temperature = 0.4 } = {}) {
-  const body = { model, messages, max_tokens, temperature };
+  // every call here is interactive (a person is watching) — skip the thinking phase
+  const body = { model, messages, max_tokens, temperature, enable_thinking: false };
   if (json) body.response_format = { type: 'json_object' }; // qwen3.7-plus structured output
   const r = await fetch(`${DASHSCOPE_BASE_URL}/chat/completions`, { method: 'POST', headers: headers(), body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) });
   if (!r.ok) throw new Error(`qwen ${model} ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
